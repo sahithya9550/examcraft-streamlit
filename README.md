@@ -13,7 +13,7 @@
 
 </div>
 
-![Rayudu ExamCraft showing the seeded question bank and practice test](docs/demo.webp)
+![ExamCraft JEE paper import workspace with source links and practice setup](docs/demo.webp)
 
 ## Import and take a JEE practice test
 
