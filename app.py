@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 import io
 import json
 import os
@@ -90,7 +91,7 @@ def docx_bytes(questions: list[dict], title: str, answers: bool) -> bytes:
 
 def home() -> None:
     bank = db.questions_df(); attempts = db.attempts_df(st.session_state.student)
-    st.markdown("<div class='hero'><h1>Rayudu ExamCraft</h1><p>Living question bank, custom papers, adaptive practice, diagnostics, and verified explanations for IIT-JEE, NEET, and Olympiads.</p></div>", unsafe_allow_html=True)
+    st.markdown('<section class="pf-hero"><div><strong>Rayudu ExamCraft</strong><h1>Build your next practice exam</h1><p>Set a paper blueprint, take the exam, and review the topics you need to revisit.</p></div><span class="pf-art blueprint" aria-hidden="true"></span></section>', unsafe_allow_html=True)
     a,b,c,d = st.columns(4); a.metric("Questions", len(bank)); b.metric("Verified", int((bank.verification_status=="Verified").sum())); c.metric("Generated tests", len(db.list_tests())); d.metric("Completed attempts", int((attempts.status=="SUBMITTED").sum()) if not attempts.empty else 0)
     st.subheader("What this build includes")
     st.write("Persistent SQLite storage, custom blueprints, bank-availability checks, reproducible generation, autosaved attempts, reusable scoring, adaptive topic ratings, analytics, wrong-answer tutoring, exports, and role-based author/reviewer workflows.")
@@ -253,7 +254,10 @@ def downloads() -> None:
 
 
 def main() -> None:
-    css(); init()
+    css()
+    stylesheet = Path(__file__).with_name("portfolio.css").read_text()
+    st.markdown(f"<style>{stylesheet}</style>", unsafe_allow_html=True)
+    init()
     st.sidebar.markdown("## Rayudu ExamCraft")
     if os.getenv("EXAMCRAFT_DEMO") == "1":
         st.sidebar.caption("Public demo · sample questions and session-only progress")
