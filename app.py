@@ -166,7 +166,13 @@ def exam_clock(deadline: datetime) -> None:
 
 
 def import_paper() -> None:
-    st.title("Import JEE papers")
+    st.markdown(
+        '<section class="pf-hero"><div><strong>Import JEE Papers</strong>'
+        '<h1>Build a practice test from your paper</h1>'
+        '<p>Load a reviewed answer key, organize questions into sections, and launch a timed attempt.</p>'
+        '</div><span class="pf-art blueprint" aria-hidden="true"></span></section>',
+        unsafe_allow_html=True,
+    )
     one, two = st.columns(2)
     one.link_button("JEE Main official resources", "https://jeemain.nta.nic.in/")
     two.link_button("JEE Advanced past papers", "https://jeeadv.ac.in/archive.html")
@@ -212,7 +218,8 @@ def import_paper() -> None:
             test_id = db.import_practice_test(title.strip(), int(duration), records, -1 if "−1" in marking else 0)
             st.session_state.active_test_id = test_id
             st.session_state.attempt_id = None
-            st.success(f"Saved {len(records)} questions. Open Exam Mode and select the imported test.")
+            question_label = "question" if len(records) == 1 else "questions"
+            st.success(f"Saved {len(records)} {question_label}. Open Exam Mode and select the imported test.")
 
 
 def exam_mode() -> None:
