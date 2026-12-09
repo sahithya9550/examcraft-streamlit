@@ -1,26 +1,21 @@
-### Rayudu ExamCraft ###
+# Rayudu ExamCraft
 
-This version is designed like a real exam platform.
+A local Streamlit workspace for building practice exams, reviewing question banks, and trying timed tests.
 
-# UI improvements
-Professional navy, teal, cream, and gold palette
-Compact spacing
-Sidebar navigation
+## Features
 
+- Import question banks from CSV, Excel, JSON, TXT, DOCX, or PDF.
+- Build a paper by difficulty, section, question count, and marking scheme.
+- Attempt a test, review scoring and answers, and export papers or answer keys.
+- Track local questions, exams, and attempts in SQLite.
 
-# Features
-Upload multiple CSV, Excel, JSON, TXT, DOCX, and PDF question banks
-Easy, Medium, and Hard difficulty filters
-Real-exam-style target question counts
-Section-wise paper pattern and marking scheme
-PDF, DOCX, TXT, and CSV question papers
-PDF, DOCX, and TXT answer keys
+## Run locally
 
-# In-app test attempt and scoring
-Detailed answer review
-
-# Run
-python3 -m venv env
-source env/bin/activate
-pip install -r requirements.txt
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 streamlit run app.py
+```
+
+Open the URL printed by Streamlit. Start with the sample question bank or import a file you have permission to use.
