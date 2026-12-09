@@ -5,7 +5,7 @@ import io
 import json
 import os
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
 
 import pandas as pd
@@ -154,6 +154,16 @@ def render_answer_widget(q: dict, existing: str) -> str:
     return st.text_input("Enter answer",value=existing,key=key).strip()
 
 
+@st.fragment(run_every="1s")
+def exam_clock(deadline: datetime) -> None:
+    remaining = max(0, int((deadline - datetime.now().astimezone()).total_seconds()))
+    if datetime.now().astimezone() >= deadline:
+        st.rerun()
+    hours, remainder = divmod(remaining, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    st.metric("Time remaining", f"{hours:02d}:{minutes:02d}:{seconds:02d}")
+
+
 def exam_mode() -> None:
     st.title("Exam Mode")
     tests=db.list_tests()
@@ -166,10 +176,23 @@ def exam_mode() -> None:
     test,questions=db.load_test(test_id); attempt=db.load_attempt(st.session_state.attempt_id)
     if attempt["status"]=="SUBMITTED": st.success("This attempt is submitted. Open Analytics for results."); return
     answers={int(k):v for k,v in attempt["answers"].items()}; flags=set(int(x) for x in attempt["review_flags"])
-    elapsed=(datetime.now().astimezone()-datetime.fromisoformat(attempt["started_at"]).astimezone()).total_seconds(); remaining=max(0,int(test["duration"]*60-elapsed))
-    h,m=divmod(remaining,3600); m,s=divmod(m,60); st.metric("Time remaining",f"{h:02d}:{m:02d}:{s:02d}")
+    deadline = datetime.fromisoformat(attempt["started_at"]) + timedelta(minutes=int(test["duration"]))
+    remaining = deadline > datetime.now().astimezone()
+    if remaining:
+        exam_clock(deadline)
     qidx=max(0,min(st.session_state.current_q,len(questions)-1)); q=questions[qidx]
-    left,right=st.columns([4,1])
+    left, right = st.columns([4, 1])
+    with left:
+        st.markdown(f"<div class='qbox'><h3>Question {qidx+1} of {len(questions)}</h3><p>{escape(str(q['question']))}</p></div>", unsafe_allow_html=True)
+        qid = int(q["id"])
+        previous = answers.get(qid, "")
+        if remaining:
+            new_answer = render_answer_widget(q, previous)
+            if new_answer != previous:
+                answers[qid] = new_answer
+                db.save_attempt_state(attempt["id"], answers, sorted(flags))
+        else:
+            st.info("The time limit has ended. Scoring the saved answers.")
     with right:
         st.caption("Question palette")
         cols=st.columns(5)
@@ -177,8 +200,6 @@ def exam_mode() -> None:
             marker="✓" if int(item['id']) in answers and answers[int(item['id'])] else ("★" if int(item['id']) in flags else str(i+1))
             if cols[i%5].button(marker,key=f"pal_{i}"): st.session_state.current_q=i; st.rerun()
     with left:
-        st.markdown(f"<div class='qbox'><span class='pill'>{escape(q['subject'])}</span><span class='pill'>{escape(q['section'])}</span><span class='pill'>{escape(q['difficulty'])}</span><h3>Question {qidx+1} of {len(questions)}</h3><p>{escape(str(q['question']))}</p></div>",unsafe_allow_html=True)
-        new_answer=render_answer_widget(q,answers.get(int(q['id']),"")); answers[int(q['id'])]=new_answer
         a,b,c,d=st.columns(4)
         if a.button("Previous",disabled=qidx==0): db.save_attempt_state(attempt['id'],answers,list(flags)); st.session_state.current_q-=1; st.rerun()
         if b.button("Mark / unmark review"):

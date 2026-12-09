@@ -17,6 +17,8 @@
 
 ## Try the workflow
 
+Answers save as you work, including when you jump with the question palette. The countdown refreshes during the attempt and the app scores saved answers when time expires.
+
 1. Open **Exam Mode** and select **JEE Main starter practice**.
 2. Start the attempt, answer a question, and submit.
 3. Open **Analytics** for results, or use **Create Test** to build your own paper.
