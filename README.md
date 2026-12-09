@@ -15,6 +15,16 @@
 
 ![Rayudu ExamCraft showing the seeded question bank and practice test](docs/demo.webp)
 
+## Import and take a JEE practice test
+
+1. Open **Import JEE papers** and download the CSV template, or use the official JEE Main and JEE Advanced source links.
+2. Upload a CSV or Excel test with your reviewed answers, topics, and explanations. Teachers and students can create tests. A source PDF can be previewed for transcription.
+3. Take the timed test in **Exam Mode**. Use the question palette and section review to navigate, flag items, and revisit unanswered questions.
+4. Open **Analytics** for subject and topic accuracy, answer-by-answer feedback, and downloadable revision notes.
+
+The public demo stores progress and imports for the current browser session. Scoring is a configurable practice rule. Use the marking instructions for the source paper when comparing scores.
+
+
 ## Try the workflow
 
 Answers save as you work, including when you jump with the question palette. The countdown refreshes during the attempt and the app scores saved answers when time expires.

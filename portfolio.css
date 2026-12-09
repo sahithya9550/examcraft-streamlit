@@ -113,3 +113,11 @@
   background: var(--portfolio-accent); color: #fff; border-color: var(--portfolio-accent);
 }
 [data-testid="stAppViewContainer"] button p { color: inherit; }
+
+.qbox {
+  padding: clamp(1rem, 4vw, 2.25rem) !important;
+  border: 1px solid #a8bcef !important;
+  background: linear-gradient(135deg,#fff,#edf2ff) !important;
+  box-shadow: 0 16px 40px #3156ab12;
+}
+[data-testid="stFileUploaderDropzone"] { border: 1px dashed #628ad3; border-radius: 16px; }

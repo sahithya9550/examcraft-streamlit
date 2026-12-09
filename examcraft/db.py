@@ -112,15 +112,35 @@ def questions_df() -> pd.DataFrame:
         return pd.read_sql_query("SELECT * FROM questions ORDER BY id", c)
 
 
-def add_question(data: dict[str, Any]) -> int:
+def insert_question(c: sqlite3.Connection, data: dict[str, Any]) -> int:
     fields = ["exam_group","exam","subject","unit","chapter","topic","question_type","question","option_a","option_b","option_c","option_d","correct_answer","explanation","difficulty","avg_solve_time","historical_accuracy","source","verification_status","ai_generated"]
     values = [data.get(f, "") for f in fields]
+    cur = c.execute(
+        f"INSERT INTO questions({','.join(fields)},edit_history,created_at) VALUES({','.join('?' for _ in fields)},'[]',?)",
+        values + [now()],
+    )
+    return int(cur.lastrowid)
+
+
+def add_question(data: dict[str, Any]) -> int:
     with connect() as c:
-        cur = c.execute(
-            f"INSERT INTO questions({','.join(fields)},edit_history,created_at) VALUES({','.join('?' for _ in fields)},'[]',?)",
-            values + [now()],
+        return insert_question(c, data)
+
+
+def import_practice_test(title: str, duration: int, records: list[dict], negative_marks: float) -> int:
+    with connect() as c:
+        exam = records[0]["exam"]
+        cursor = c.execute(
+            "INSERT INTO tests(title,exam_group,exam,duration,seed,blueprint,created_at) VALUES(?,?,?,?,?,?,?)",
+            (title, "IIT-JEE", exam, duration, 0, "[]", now()),
         )
-        return int(cur.lastrowid)
+        for index, question in enumerate(records, 1):
+            qid = insert_question(c, question)
+            c.execute(
+                "INSERT INTO test_questions(test_id,question_id,question_number,section,positive_marks,negative_marks,zero_marks,snapshot) VALUES(?,?,?,?,?,?,?,?)",
+                (cursor.lastrowid, qid, index, question["section"], 4, negative_marks, 0, json.dumps({**question, "id": qid})),
+            )
+        return int(cursor.lastrowid)
 
 
 def update_verification(question_id: int, status: str, reviewer: str) -> None:

@@ -17,6 +17,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 from examcraft import db
+from examcraft.imports import COLUMNS, parse_paper
 from examcraft.engine import generate_test, score_attempt, update_elo
 
 st.set_page_config(page_title="Rayudu ExamCraft", page_icon="🎯", layout="wide")
@@ -164,6 +165,56 @@ def exam_clock(deadline: datetime) -> None:
     st.metric("Time remaining", f"{hours:02d}:{minutes:02d}:{seconds:02d}")
 
 
+def import_paper() -> None:
+    st.title("Import JEE papers")
+    one, two = st.columns(2)
+    one.link_button("JEE Main official resources", "https://jeemain.nta.nic.in/")
+    two.link_button("JEE Advanced past papers", "https://jeeadv.ac.in/archive.html")
+    st.write("Download a paper and its answer key from an official source, then put the questions in the template. Teachers and students can also use their own materials.")
+    template = pd.DataFrame([["Physics", "Motion", "At 4 m/s for 3 s, how far does an object travel in meters?", "", "", "", "", "12", "Distance = speed × time.", "Easy", "Physics"]], columns=COLUMNS)
+    st.download_button("Download CSV template", template.to_csv(index=False), "jee-paper-template.csv", "text/csv")
+    with st.expander("Use a PDF as a source"):
+        pdf = st.file_uploader("Optional source PDF", type=["pdf"], key="paper_source_pdf")
+        if pdf and pdf.size <= 4 * 1024 * 1024:
+            if st.button("Read source PDF"):
+                try:
+                    from pypdf import PdfReader
+                    reader = PdfReader(io.BytesIO(pdf.getvalue()))
+                    excerpts = []
+                    for page in reader.pages[:8]:
+                        excerpts.append((page.extract_text() or "")[:4000])
+                    st.text_area("Source text for transcription", "\n\n".join(excerpts), height=240)
+                    if not any(excerpts):
+                        st.info("This PDF may be scanned. Enter questions and keys in the CSV template.")
+                except Exception:
+                    st.error("The PDF could not be read. Try an unlocked, text-based copy.")
+        elif pdf:
+            st.error("The source PDF must be 4 MB or smaller.")
+
+    upload = st.file_uploader("Upload a question paper with answer keys", type=["csv", "xlsx"])
+    title = st.text_input("Practice test name", "Imported JEE practice")
+    exam = st.selectbox("Exam", ["JEE Main", "JEE Advanced"], key="import_exam")
+    duration = st.number_input("Time limit in minutes", min_value=5, max_value=360, value=30)
+    marking = st.selectbox("Practice scoring", ["+4 correct, −1 incorrect", "+4 correct, 0 incorrect"])
+    source = st.text_input("Source or attribution", max_chars=300)
+    if upload:
+        try:
+            records = parse_paper(upload.getvalue(), upload.name, exam, source or upload.name)
+        except Exception as error:
+            st.error(f"Could not preview the paper. {error}")
+            return
+        st.dataframe([{k: q[k] for k in ("section", "subject", "topic", "question_type", "difficulty")} for q in records], hide_index=True)
+        checked = st.checkbox("I checked the answer keys and explanations before using this paper.")
+        if st.button("Save as timed practice test", type="primary", disabled=not checked):
+            if not title.strip():
+                st.error("Enter a test name.")
+                return
+            test_id = db.import_practice_test(title.strip(), int(duration), records, -1 if "−1" in marking else 0)
+            st.session_state.active_test_id = test_id
+            st.session_state.attempt_id = None
+            st.success(f"Saved {len(records)} questions. Open Exam Mode and select the imported test.")
+
+
 def exam_mode() -> None:
     st.title("Exam Mode")
     tests=db.list_tests()
@@ -180,6 +231,16 @@ def exam_mode() -> None:
     remaining = deadline > datetime.now().astimezone()
     if remaining:
         exam_clock(deadline)
+    section = st.columns(3)
+    section[0].metric("Answered", sum(bool(value) for value in answers.values()))
+    section[1].metric("Marked for review", len(flags))
+    section[2].metric("Unanswered", len(questions) - sum(bool(value) for value in answers.values()))
+    with st.expander("Review by section"):
+        for section_name in dict.fromkeys(question["section"] for question in questions):
+            subset = [question for question in questions if question["section"] == section_name]
+            answered = sum(bool(answers.get(int(question["id"]))) for question in subset)
+            flagged = sum(int(question["id"]) in flags for question in subset)
+            st.write(f"{section_name} · {answered}/{len(subset)} answered · {flagged} flagged")
     qidx=max(0,min(st.session_state.current_q,len(questions)-1)); q=questions[qidx]
     left, right = st.columns([4, 1])
     with left:
@@ -228,16 +289,34 @@ def analytics() -> None:
     if not ratings.empty:
         st.subheader("Adaptive topic rating"); st.dataframe(ratings,use_container_width=True,hide_index=True)
         weak=ratings.head(3).topic.tolist(); st.info("Suggested study plan: revise " + ", ".join(weak) + ", then take a 10-question adaptive practice set around your current rating.")
-    st.subheader("Wrong-answer tutor")
-    wrong=[q for q in questions if item_map[int(q['id'])]['status']=="Incorrect"]
-    for q in wrong:
-        item=item_map[int(q['id'])]
-        with st.expander(q['question']):
-            st.write(f"Your answer: {item['user_answer']} | Correct answer: {item['correct_answer']}")
-            st.write(q.get('explanation') or "No verified explanation is available.")
-            st.write("Why your answer was wrong: it does not match the verified answer structure for this question. Review the underlying concept and compare each option with the stated condition.")
-            bank=db.questions_df(); similar=bank[(bank.topic==q.get('topic')) & (bank.id!=q['id'])].head(3)
-            if not similar.empty: st.dataframe(similar[["id","difficulty","question_type","question"]],hide_index=True,use_container_width=True)
+    subject_summary = rdf.assign(Correct=rdf.Status.eq("Correct"), Missed=rdf.Status.ne("Correct")).groupby("Subject", as_index=False).agg(
+        Questions=("Correct", "size"), Correct=("Correct", "sum"), To_review=("Missed", "sum")
+    )
+    st.subheader("Subject performance")
+    st.dataframe(subject_summary, hide_index=True)
+    st.subheader("Mistakes and revision notes")
+    notes = [f"{test['title']} — revision notes"]
+    for q in questions:
+        item = item_map[int(q["id"])]
+        if item["status"] == "Correct":
+            continue
+        status = "Unanswered" if not item["user_answer"] else "Incorrect answer"
+        if q["question_type"] == "Multiple Correct" and item["user_answer"]:
+            given = set(item["user_answer"].split(","))
+            key = set(item["correct_answer"].split(","))
+            missing, extra = sorted(key - given), sorted(given - key)
+            status = f"Missing choices: {', '.join(missing) or 'none'} · Extra choices: {', '.join(extra) or 'none'}"
+        explanation = q.get("explanation") or "No checked explanation is attached. Review the source before retrying."
+        topic = q.get("topic") or q.get("chapter") or q["subject"]
+        with st.expander(f"{topic} · {status}"):
+            st.write(q["question"])
+            st.write(f"Your answer: {item['user_answer'] or '—'} | Key: {item['correct_answer']}")
+            st.write(explanation)
+        notes.append(f"\n{q['subject']} / {topic} — {status}\n{q['question']}\nAnswer: {item['user_answer'] or '—'} | Key: {item['correct_answer']}\n{explanation}")
+    if len(notes) > 1:
+        st.download_button("Download revision notes", "\n".join(notes), "examcraft-revision.txt", "text/plain")
+    else:
+        st.success("All answers matched the key for this attempt.")
 
 
 def authoring() -> None:
@@ -285,9 +364,9 @@ def main() -> None:
     else:
         st.session_state.student = st.sidebar.text_input("Student / user name", st.session_state.student)
     st.session_state.role=st.sidebar.selectbox("Role",ROLES,index=ROLES.index(st.session_state.role))
-    pages=["Home","Question Bank","Create Test","Exam Mode","Analytics","Downloads"]
+    pages=["Home","Import JEE papers","Question Bank","Create Test","Exam Mode","Analytics","Downloads"]
     if st.session_state.role!="Student": pages.append("Authoring")
     page=st.sidebar.radio("Navigation",pages)
-    {"Home":home,"Question Bank":question_bank,"Create Test":create_test,"Exam Mode":exam_mode,"Analytics":analytics,"Downloads":downloads,"Authoring":authoring}[page]()
+    {"Home":home,"Import JEE papers":import_paper,"Question Bank":question_bank,"Create Test":create_test,"Exam Mode":exam_mode,"Analytics":analytics,"Downloads":downloads,"Authoring":authoring}[page]()
 
 if __name__ == "__main__": main()
