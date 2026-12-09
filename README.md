@@ -1,15 +1,41 @@
+<div align="center">
+
 # Rayudu ExamCraft
 
-A local Streamlit workspace for building practice exams, reviewing question banks, and trying timed tests.
+**Build practice exams, attempt them, and review scoring and topic performance.**
 
-## Features
+<img alt="Python" src="https://img.shields.io/badge/Python-1d4ed8">
+<img alt="Streamlit" src="https://img.shields.io/badge/Streamlit-0f766e">
+<img alt="SQLite" src="https://img.shields.io/badge/SQLite-334155">
+<img alt="Pandas" src="https://img.shields.io/badge/Pandas-5b21b6">
 
-- Import question banks from CSV, Excel, JSON, TXT, DOCX, or PDF.
-- Build a paper by difficulty, section, question count, and marking scheme.
-- Attempt a test, review scoring and answers, and export papers or answer keys.
-- Track local questions, exams, and attempts in SQLite.
+[Open live demo](https://sahithya-examcraft.onrender.com/) · [Try the workflow](#try-the-workflow) · [Architecture](#architecture) · [Quick start](#quick-start)
 
-## Run locally
+</div>
+
+![Rayudu ExamCraft showing the seeded question bank and practice test](docs/demo.webp)
+
+## Try the workflow
+
+1. Open **Exam Mode** and select **JEE Main starter practice**.
+2. Start the attempt, answer a question, and submit.
+3. Open **Analytics** for results, or use **Create Test** to build your own paper.
+
+The hosted app starts with sample questions and uses a separate temporary SQLite database for each browser session. The local app uses a persistent SQLite file.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A["Question bank"] --> B["Select questions using the paper blueprint"]
+    B --> C["Save and attempt test"]
+    C --> D["Score answers and update topic ratings"]
+    D --> E["Review results and export papers"]
+```
+
+## Quick start
+
+From a checkout of this repository, run:
 
 ```bash
 python -m venv .venv
@@ -18,4 +44,12 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Open the URL printed by Streamlit. Start with the sample question bank or import a file you have permission to use.
+Set `EXAMCRAFT_DEMO=1` to run the hosted configuration locally. Export options include PDF, DOCX, and JSON.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| [app.py](app.py) | Practice, authoring, review, and paper exports |
+| [examcraft/engine.py](examcraft/engine.py) | Deterministic question selection, scoring, and topic ratings |
+| [examcraft/db.py](examcraft/db.py) | SQLite persistence and demo session isolation |
