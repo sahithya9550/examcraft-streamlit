@@ -46,6 +46,17 @@ def css() -> None:
 
 def init() -> None:
     db.init_db()
+    if os.getenv("EXAMCRAFT_DEMO") == "1" and not db.list_tests():
+        bank = db.questions_df()
+        bank = bank[bank.exam == "JEE Main"]
+        blueprint = default_blueprint(["Mathematics", "Physics", "Chemistry"])
+        blueprint["Questions"] = 1
+        blueprint.loc[blueprint.Subject == "Physics", "Question Type"] = "Numerical Type"
+        questions, shortages = generate_test(bank, blueprint, 42)
+        if not shortages:
+            db.save_test("JEE Main starter practice", "IIT-JEE", "JEE Main", 15, 42,
+                         blueprint.to_dict("records"), questions)
+
     defaults = {"student": "Demo Student", "role": "Student", "active_test_id": None, "attempt_id": None, "current_q": 0, "blueprint": pd.DataFrame(), "generated_preview": pd.DataFrame(), "shortages": []}
     for k, v in defaults.items():
         st.session_state.setdefault(k, v)
@@ -125,7 +136,7 @@ def create_test() -> None:
         st.subheader("Generated preview")
         st.dataframe(preview[["question_number","subject","section","question_type","difficulty","question"]],use_container_width=True,hide_index=True)
         if st.button("Confirm and save test",type="primary"):
-            test_id=db.save_test(title,group,exam,int(duration),int(seed),st.session_state.blueprint.to_dict("records"),preview); st.session_state.active_test_id=test_id; st.success(f"Saved test #{test_id}. Open Exam Mode to begin.")
+            test_id=db.save_test(title,group,exam,int(duration),int(seed),st.session_state.blueprint.to_dict("records"),preview); st.session_state.active_test_id=test_id; st.session_state.attempt_id=None; st.success(f"Saved test #{test_id}. Open Exam Mode to begin.")
 
 
 def render_answer_widget(q: dict, existing: str) -> str:
