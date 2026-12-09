@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+from tempfile import TemporaryDirectory
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -12,9 +14,20 @@ import pandas as pd
 DB_PATH = Path(__file__).resolve().parent.parent / "examcraft.db"
 
 
+def database_path() -> Path:
+    if os.getenv("EXAMCRAFT_DEMO") != "1":
+        return DB_PATH
+
+    import streamlit as st
+
+    if "examcraft_data" not in st.session_state:
+        st.session_state.examcraft_data = TemporaryDirectory(prefix="examcraft-")
+    return Path(st.session_state.examcraft_data.name) / "examcraft.db"
+
+
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(database_path())
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     try:

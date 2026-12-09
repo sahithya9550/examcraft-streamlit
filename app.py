@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import time
 from datetime import datetime
 from html import escape
@@ -17,7 +18,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from examcraft import db
 from examcraft.engine import generate_test, score_attempt, update_elo
 
-st.set_page_config(page_title="Rayudu AI", page_icon="🎯", layout="wide")
+st.set_page_config(page_title="Rayudu ExamCraft", page_icon="🎯", layout="wide")
 
 EXAMS = {
     "IIT-JEE": {"JEE Main": ["Mathematics", "Physics", "Chemistry"], "JEE Advanced": ["Mathematics", "Physics", "Chemistry"]},
@@ -78,7 +79,7 @@ def docx_bytes(questions: list[dict], title: str, answers: bool) -> bytes:
 
 def home() -> None:
     bank = db.questions_df(); attempts = db.attempts_df(st.session_state.student)
-    st.markdown("<div class='hero'><h1>Rayudu AI</h1><p>Living question bank, custom papers, adaptive practice, diagnostics, and verified explanations for IIT-JEE, NEET, and Olympiads.</p></div>", unsafe_allow_html=True)
+    st.markdown("<div class='hero'><h1>Rayudu ExamCraft</h1><p>Living question bank, custom papers, adaptive practice, diagnostics, and verified explanations for IIT-JEE, NEET, and Olympiads.</p></div>", unsafe_allow_html=True)
     a,b,c,d = st.columns(4); a.metric("Questions", len(bank)); b.metric("Verified", int((bank.verification_status=="Verified").sum())); c.metric("Generated tests", len(db.list_tests())); d.metric("Completed attempts", int((attempts.status=="SUBMITTED").sum()) if not attempts.empty else 0)
     st.subheader("What this build includes")
     st.write("Persistent SQLite storage, custom blueprints, bank-availability checks, reproducible generation, autosaved attempts, reusable scoring, adaptive topic ratings, analytics, wrong-answer tutoring, exports, and role-based author/reviewer workflows.")
@@ -242,8 +243,11 @@ def downloads() -> None:
 
 def main() -> None:
     css(); init()
-    st.sidebar.markdown("## 🎯 Rayudu AI")
-    st.session_state.student=st.sidebar.text_input("Student / user name",st.session_state.student)
+    st.sidebar.markdown("## Rayudu ExamCraft")
+    if os.getenv("EXAMCRAFT_DEMO") == "1":
+        st.sidebar.caption("Public demo · sample questions and session-only progress")
+    else:
+        st.session_state.student = st.sidebar.text_input("Student / user name", st.session_state.student)
     st.session_state.role=st.sidebar.selectbox("Role",ROLES,index=ROLES.index(st.session_state.role))
     pages=["Home","Question Bank","Create Test","Exam Mode","Analytics","Downloads"]
     if st.session_state.role!="Student": pages.append("Authoring")
